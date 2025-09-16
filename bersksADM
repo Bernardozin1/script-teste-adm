@@ -1,0 +1,474 @@
+-- ================= UNIFIED SCRIPT CLEAN =================
+
+-- [0] FOV automático (fixo em 80)
+task.spawn(function()
+    local FOV_TARGET = 80
+    local function applyFOV()
+        local cam = workspace.CurrentCamera
+        if cam then
+            pcall(function() cam.FieldOfView = FOV_TARGET end)
+        end
+    end
+    applyFOV()
+    workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(applyFOV)
+end)
+
+-- [2] Anti-Lag (todo mundo cinza auto)
+task.spawn(function()
+    local Players = game:GetService("Players")
+    local LP = Players.LocalPlayer
+    local GRAY = Color3.fromRGB(150,150,150)
+    local INCLUDE_LOCAL = true
+
+    local function applyGray(char)
+        if not char or not char.Parent then return end
+
+        if not char:FindFirstChild("HL_Gray") then
+            local hl = Instance.new("Highlight")
+            hl.Name = "HL_Gray"
+            hl.Adornee = char
+            hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+            hl.FillColor = GRAY
+            hl.FillTransparency = 0
+            hl.OutlineTransparency = 1
+            hl.Parent = char
+        end
+
+        for _, d in ipairs(char:GetDescendants()) do
+            if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam")
+            or d:IsA("Fire") or d:IsA("Smoke") or d:IsA("Sparkles") then
+                d.Enabled = false
+            end
+            if d:IsA("Decal") or d:IsA("Texture") then
+                d.Transparency = 1
+            end
+            if d:IsA("SurfaceAppearance") then
+                pcall(function()
+                    d.ColorMap, d.NormalMap, d.MetalnessMap, d.RoughnessMap = "","","",""
+                end)
+            end
+        end
+
+        for _, acc in ipairs(char:GetChildren()) do
+            if acc:IsA("Accessory") then
+                local h = acc:FindFirstChild("Handle")
+                if h and h:IsA("BasePart") then
+                    pcall(function() h.LocalTransparencyModifier = 1 end)
+                end
+            end
+        end
+
+        for _, c in ipairs(char:GetChildren()) do
+            if c:IsA("Shirt") or c:IsA("Pants") or c:IsA("ShirtGraphic") then
+                pcall(function() c:Destroy() end)
+            end
+            if c:IsA("Clothing") or c.ClassName == "LayeredClothing" then
+                pcall(function() c:Destroy() end)
+            end
+        end
+    end
+
+    local function shouldAffect(plr)
+        return INCLUDE_LOCAL or plr ~= LP
+    end
+
+    for _, p in ipairs(Players:GetPlayers()) do
+        if shouldAffect(p) and p.Character then
+            applyGray(p.Character)
+        end
+    end
+
+    Players.PlayerAdded:Connect(function(plr)
+        if shouldAffect(plr) then
+            plr.CharacterAdded:Connect(function(c)
+                task.defer(function() applyGray(c) end)
+            end)
+        end
+    end)
+end)
+
+-- ================= ESP BRAINROTS =================
+
+task.spawn(function()
+    local Workspace = game:GetService("Workspace")
+
+    -- 🔍 Localiza base do player
+    local function GetMinhaBaseHitbox()
+        local plots = Workspace:FindFirstChild("Plots")
+        if not plots then return nil end
+        for _, plot in pairs(plots:GetChildren()) do
+            local sign = plot:FindFirstChild("PlotSign")
+            if sign then
+                local yourBase = sign:FindFirstChild("YourBase")
+                if yourBase and yourBase.Enabled then
+                    return plot:FindFirstChild("DeliveryHitbox"), plot
+                end
+            end
+        end
+        return nil
+    end
+    local _, minhaBasePlot = GetMinhaBaseHitbox()
+
+    -- 🌈 Lista rainbow final (com Ketupat Kepat)
+    local rainbowList = {
+        "Graipuss Medussi","Celularcini Viciosini","Las Sis","Chicleteira Bicicleteira",
+        "Nooo My Hotspot","Los Nooo My Hotspotsitos","Nuclearo Dinossauro","Secret Lucky Block",
+        "Pot Hotspot","Los Combinasionas","Los Bros","Ketchuru and Musturu",
+        "Esok Sekolah","Los Hotspotsitos","Los Chicleteiras","Extinct Matteo",
+        "La Extinct Grande","Spaghetti Tualetti",
+        "67","Tralaledon","La Sahur Combinasion","La Supreme Combinasion",
+        "La Grande Combinasion","Dragon Cannelloni","Garama and Madundung",
+        "Ketupat Kepat"
+    }
+    local rainbowMap = {}
+    for _, n in ipairs(rainbowList) do rainbowMap[n] = true end
+
+    -- 📜 Lista secrets normais final
+    local secrets = {
+        "Agarrini La Palini","Ballerino Lololo","Bisonte Giuppitere","Blackhole Goat",
+        "Chimpanzini Spiderini","Dul Dul Dul","Fragola La La La",
+        "Job Job Job Sahur","Karkerkar Kurkur",
+        "La Karkerkar Combinasion","La Vacca Saturno Saturnita",
+        "Las Tralaleritas","Las Vaquitas Saturnitas","Los Spyderinis","Los Tralaleritos",
+        "Sammyni Spyderini","Torrtuginni Dragonfrutini","Trenostruzzo Turbo 4000",
+        "Extinct Ballerina","Extinct Tralalero","Chachechi","Guerriro Digitale"
+    }
+    local secretsMap = {}
+    for _, n in ipairs(secrets) do secretsMap[n] = true end
+
+    -- 🎨 Cria estilo do Billboard
+    local function styleBillboard(model, head, existing)
+        local bill = existing or Instance.new("BillboardGui")
+        bill.Name = "ESP_Tag"
+        bill.AlwaysOnTop = true
+        bill.Adornee = head
+        bill.Size = UDim2.new(0,130,0,24)
+        bill.StudsOffset = Vector3.new(0,3,0)
+        bill.MaxDistance = 1500
+        bill.Parent = model
+
+        local bg = bill:FindFirstChild("ESP_BG")
+        if not bg then
+            bg = Instance.new("Frame")
+            bg.Name = "ESP_BG"
+            bg.Size = UDim2.fromScale(1,1)
+            bg.BackgroundTransparency = 0.35
+            bg.BorderSizePixel = 0
+            bg.Parent = bill
+            Instance.new("UICorner", bg).CornerRadius = UDim.new(0,6)
+        end
+
+        if rainbowMap[model.Name] then
+            bg:SetAttribute("Rainbow",true)
+        else
+            bg:SetAttribute("Rainbow",false)
+            bg.BackgroundColor3 = Color3.fromRGB(0,0,0)
+        end
+
+        local txt = bill:FindFirstChild("ESP_Name") or Instance.new("TextLabel")
+        txt.Name = "ESP_Name"
+        txt.BackgroundTransparency = 1
+        txt.Size = UDim2.new(1,-8,1,-4)
+        txt.Position = UDim2.new(0,4,0,2)
+        txt.Text = model.Name
+        txt.TextScaled = true
+        txt.Font = Enum.Font.GothamSemibold
+        txt.TextColor3 = Color3.fromRGB(255,255,255)
+        txt.TextStrokeTransparency = 0
+        txt.TextStrokeColor3 = Color3.fromRGB(0,0,0)
+        txt.Parent = bill
+    end
+
+    -- 📌 Aplica ESP
+    local function applyESP(model)
+        if not model or not model.Parent then return end
+        -- ❌ Ignora brainrots dentro da sua base
+        if minhaBasePlot and model:IsDescendantOf(minhaBasePlot) then return end
+        local head = model:FindFirstChild("Head") or model:FindFirstChildWhichIsA("BasePart")
+        if not head then return end
+        styleBillboard(model, head, model:FindFirstChild("ESP_Tag"))
+    end
+
+    -- 🌈 Loop rainbow animado
+    task.spawn(function()
+        while true do
+            local hue = (tick() % 12) / 12
+            local col = Color3.fromHSV(hue,1,1)
+            for _, name in ipairs(rainbowList) do
+                local m = Workspace:FindFirstChild(name,true)
+                if m and not (minhaBasePlot and m:IsDescendantOf(minhaBasePlot)) then
+                    local bill = m:FindFirstChild("ESP_Tag")
+                    if bill then
+                        local bg = bill:FindFirstChild("ESP_BG")
+                        if bg and bg:GetAttribute("Rainbow") then
+                            bg.BackgroundColor3 = col
+                        end
+                    end
+                end
+            end
+            task.wait(0.2)
+        end
+    end)
+
+    -- 🔄 Scan inicial + refresh
+    local function scan()
+        for _, name in ipairs(secrets) do
+            local m = Workspace:FindFirstChild(name,true)
+            if m and m:IsA("Model") then
+                applyESP(m)
+            end
+        end
+        for _, name in ipairs(rainbowList) do
+            local m = Workspace:FindFirstChild(name,true)
+            if m and m:IsA("Model") then
+                applyESP(m)
+            end
+        end
+    end
+    scan()
+
+    Workspace.DescendantAdded:Connect(function(obj)
+        if obj:IsA("Model") and (secretsMap[obj.Name] or rainbowMap[obj.Name]) then
+            applyESP(obj)
+        end
+    end)
+
+    while true do
+        task.wait(1.5)
+        scan()
+    end
+end)
+
+-- [4] ESP Players + Anti-Invisible
+task.spawn(function()
+    local Players = game:GetService("Players")
+    local LP = Players.LocalPlayer
+    local esp = {}
+
+    local function add(plr, char)
+        if not char or plr == LP then return end
+        local head = char:FindFirstChild("Head") or char:FindFirstChildWhichIsA("BasePart")
+        if not head or esp[char] then return end
+
+        local bb = Instance.new("BillboardGui")
+        bb.Name = "ESP_PlayerTag"
+        bb.AlwaysOnTop = true
+        bb.Size = UDim2.new(0, 100, 0, 20)
+        bb.StudsOffset = Vector3.new(0, 3, 0)
+        bb.Adornee = head
+        bb.MaxDistance = 600
+        bb.Parent = char
+
+        local bg = Instance.new("Frame")
+        bg.Name = "ESP_BG"
+        bg.BackgroundColor3 = Color3.fromRGB(0,0,0)
+        bg.BackgroundTransparency = 0.35
+        bg.Size = UDim2.fromScale(1,1)
+        bg.BorderSizePixel = 0
+        bg.Parent = bb
+        Instance.new("UICorner", bg).CornerRadius = UDim.new(0, 6)
+
+        local tl = Instance.new("TextLabel")
+        tl.Name = "ESP_Name"
+        tl.BackgroundTransparency = 1
+        tl.Size = UDim2.new(1,-8,1,-4)
+        tl.Position = UDim2.new(0,4,0,2)
+        tl.Text = plr.DisplayName or plr.Name
+        tl.TextColor3 = Color3.fromRGB(255,255,255)
+        tl.TextStrokeTransparency = 0
+        tl.TextStrokeColor3 = Color3.fromRGB(0,0,0)
+        tl.Font = Enum.Font.GothamSemibold
+        tl.TextScaled = true
+        tl.Parent = bb
+
+        local hl = Instance.new("Highlight")
+        hl.Name = "ESP_AntiInvis"
+        hl.Adornee = char
+        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        hl.FillColor = Color3.fromRGB(255,255,255)
+        hl.OutlineColor = Color3.fromRGB(0,255,255)
+        hl.FillTransparency = 0.7
+        hl.OutlineTransparency = 0
+        hl.Parent = char
+
+        esp[char] = {bb, hl}
+    end
+
+    local function remove(char)
+        if esp[char] then
+            for _, i in pairs(esp[char]) do
+                if i.Destroy then i:Destroy() end
+            end
+            esp[char] = nil
+        end
+    end
+
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p.Character then add(p, p.Character) end
+        p.CharacterAdded:Connect(function(c) task.wait(1) add(p, c) end)
+        p.CharacterRemoving:Connect(function(c) remove(c) end)
+    end
+
+    Players.PlayerAdded:Connect(function(p)
+        p.CharacterAdded:Connect(function(c) task.wait(1) add(p, c) end)
+    end)
+
+    Players.PlayerRemoving:Connect(function(p)
+        if p.Character then remove(p.Character) end
+    end)
+end)
+
+-- [5] Bases invisíveis (sem apagar DeliveryHitbox)
+task.spawn(function()
+    local plots = workspace:WaitForChild("Plots")
+    while true do
+        task.wait(0.2)
+        for _, plot in ipairs(plots:GetChildren()) do
+            local decorations = plot:FindFirstChild("Decorations")
+            local animals = plot:FindFirstChild("AnimalPodiums")
+
+            local function invis(group)
+                for _, obj in ipairs(group:GetDescendants()) do
+                    if obj:IsA("BasePart") then
+                        if obj.Name == "Hitbox" then
+                            obj.Transparency = 1
+                        elseif obj.Name ~= "DeliveryHitbox" then
+                            obj.Transparency = 0.5
+                        end
+                    end
+                end
+            end
+
+            if decorations then invis(decorations) end
+            if animals then invis(animals) end
+        end
+    end
+end)
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- CONFIGURAÇÃO DO SPAM
+local toolNames = {"Bat", "Medusa's Head", "Grapple Hook"}
+local cooldown = 0.08 -- ✅ agora mais rápido que 0.09
+local ativo = false
+
+-- ANTI-LAG (skin cinza)
+local function limpar(char)
+	for _,v in ipairs(char:GetChildren()) do
+		if v:IsA("Accessory") or v:IsA("LayeredClothing") or v:IsA("Shirt") or v:IsA("ShirtGraphic")
+			or v:IsA("Pants") or v:IsA("BodyColors") or v:IsA("CharacterMesh") then
+			pcall(function() v:Destroy() end)
+		end
+		if v:IsA("Decal") and v.Name == "face" then
+			pcall(function() v:Destroy() end)
+		end
+	end
+end
+
+local function aplicar(plr)
+	if plr.Character then limpar(plr.Character) end
+	plr.CharacterAdded:Connect(function(c)
+		c:WaitForChild("HumanoidRootPart", 5)
+		task.wait(0.5)
+		limpar(c)
+	end)
+end
+
+for _,p in ipairs(Players:GetPlayers()) do aplicar(p) end
+Players.PlayerAdded:Connect(aplicar)
+
+-- ScreenGui
+local gui = Instance.new("ScreenGui")
+gui.Parent = playerGui
+gui.ResetOnSpawn = false
+
+-- HUD pequeno no canto superior direito
+local hud = Instance.new("Frame", gui)
+hud.Size = UDim2.new(0, 160, 0, 60)
+hud.Position = UDim2.new(1, -170, 0, 10)
+hud.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+hud.Active = true
+Instance.new("UICorner", hud).CornerRadius = UDim.new(0, 8)
+
+-- Título
+local title = Instance.new("TextLabel", hud)
+title.Size = UDim2.new(1, 0, 0, 20)
+title.Position = UDim2.new(0, 0, 0, 5)
+title.BackgroundTransparency = 1
+title.Font = Enum.Font.GothamBold
+title.Text = "BERSKS DEVOURER"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextScaled = true
+title.TextSize = 12
+
+-- Botão
+local button = Instance.new("TextButton", hud)
+button.Size = UDim2.new(1, -16, 0, 24)
+button.Position = UDim2.new(0, 8, 0, 30)
+button.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+button.Font = Enum.Font.GothamBold
+button.Text = "Bersks Devourer"
+button.TextColor3 = Color3.fromRGB(230, 230, 230)
+button.TextScaled = true
+button.TextSize = 11
+Instance.new("UICorner", button).CornerRadius = UDim.new(0, 6)
+
+-- Toggle
+button.MouseButton1Click:Connect(function()
+	ativo = not ativo
+	if ativo then
+		print(">>> BERSKS DEVOURER ATIVADO <<<")
+	else
+		print(">>> BERSKS DEVOURER DESATIVADO <<<")
+	end
+end)
+
+-- Loop spam
+task.spawn(function()
+	local index = 1
+	while true do
+		if ativo then
+			local c = player.Character
+			local h = c and c:FindFirstChildOfClass("Humanoid")
+			local toolName = toolNames[index]
+			local tool = (player:FindFirstChild("Backpack") and player.Backpack:FindFirstChild(toolName)) or (c and c:FindFirstChild(toolName))
+			if h and tool then
+				pcall(function() h:EquipTool(tool) end)
+				task.wait(cooldown)
+				pcall(function() h:UnequipTools() end)
+			end
+			index = index % #toolNames + 1
+		end
+		task.wait(cooldown)
+	end
+end)
+
+-- Arrastável (PC e celular)
+local dragging, dragInput, dragStart, startPos
+hud.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = hud.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+hud.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+UIS.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		local delta = input.Position - dragStart
+		hud.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X,
+			startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+	end
+end)
