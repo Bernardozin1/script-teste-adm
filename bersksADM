@@ -1,19 +1,5 @@
 -- ================= UNIFIED SCRIPT CLEAN =================
-
--- [0] FOV automático (fixo em 80)
-task.spawn(function()
-    local FOV_TARGET = 80
-    local function applyFOV()
-        local cam = workspace.CurrentCamera
-        if cam then
-            pcall(function() cam.FieldOfView = FOV_TARGET end)
-        end
-    end
-    applyFOV()
-    workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(applyFOV)
-end)
-
--- [2] Anti-Lag (todo mundo cinza auto)
+ [2] Anti-Lag (todo mundo cinza auto)
 task.spawn(function()
     local Players = game:GetService("Players")
     local LP = Players.LocalPlayer
@@ -356,10 +342,18 @@ local cooldown = 0.08 -- ✅ agora mais rápido que 0.09
 local ativo = false
 
 -- ANTI-LAG (skin cinza)
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+
 local function limpar(char)
-	for _,v in ipairs(char:GetChildren()) do
-		if v:IsA("Accessory") or v:IsA("LayeredClothing") or v:IsA("Shirt") or v:IsA("ShirtGraphic")
-			or v:IsA("Pants") or v:IsA("BodyColors") or v:IsA("CharacterMesh") then
+	for _,v in ipairs(char:GetDescendants()) do
+		if v:IsA("Accessory")
+			or v:IsA("LayeredClothing")
+			or v:IsA("Shirt")
+			or v:IsA("ShirtGraphic")
+			or v:IsA("Pants")
+			or v:IsA("BodyColors")
+			or v:IsA("CharacterMesh") then
 			pcall(function() v:Destroy() end)
 		end
 		if v:IsA("Decal") and v.Name == "face" then
@@ -369,13 +363,26 @@ local function limpar(char)
 end
 
 local function aplicar(plr)
-	if plr.Character then limpar(plr.Character) end
+	-- remove também do StarterGear (evita acessórios voltarem)
+	if plr:FindFirstChild("StarterGear") then
+		for _,v in ipairs(plr.StarterGear:GetChildren()) do
+			pcall(function() v:Destroy() end)
+		end
+	end
+
+	if plr.Character then
+		limpar(plr.Character)
+	end
+
 	plr.CharacterAdded:Connect(function(c)
 		c:WaitForChild("HumanoidRootPart", 5)
 		task.wait(0.5)
 		limpar(c)
 	end)
 end
+
+aplicar(player)
+
 
 for _,p in ipairs(Players:GetPlayers()) do aplicar(p) end
 Players.PlayerAdded:Connect(aplicar)
